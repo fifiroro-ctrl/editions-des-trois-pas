@@ -502,10 +502,13 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 2
       return echec("Le formulaire de carte bancaire n'a pas pu s'afficher. Si vous utilisez un bloqueur de publicités, autorisez le site gateway.sumup.com, puis réessayez. Aucun montant n'a été débité.");
     }
     btn.hidden = true;
-    window.SumUpCard.mount({ id: "sumup-card", checkoutId: d.checkout_id, locale: "fr-FR", amount: d.total, currency: "EUR",
-      onResponse: async (type) => {
-        if (type === "error" || type === "fail") {
-          err.textContent = "Le paiement a été refusé ou interrompu. Aucun montant n'a été débité. Vous pouvez réessayer avec la même carte ou une autre.";
+    let carte = null;
+    carte = window.SumUpCard.mount({ id: "sumup-card", checkoutId: d.checkout_id, locale: "fr-FR", amount: d.total, currency: "EUR",
+      onResponse: async (type, rep) => {
+        if (type === "error" || type === "fail" || (type === "success" && rep && rep.status === "FAILED")) {
+          try { carte && carte.unmount && carte.unmount(); } catch (x) {}
+          $("sumup-card").innerHTML = "";
+          echec("Le paiement a été refusé, par la banque ou lors de la validation 3D Secure. Aucun montant n'a été débité. Vous pouvez cliquer de nouveau sur « Payer » pour réessayer, avec la même carte ou une autre.");
           return;
         }
         if (type !== "success") return;
