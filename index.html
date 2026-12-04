@@ -477,28 +477,52 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 2
       return;
     }
     const btn = $("payer"); btn.disabled = true; btn.textContent = "Préparation du paiement…";
+    const CONTACT = "contact@editions-des-trois-pas.fr";
+    const echec = msg => { btn.hidden = false; btn.disabled = false; btn.textContent = "Payer"; err.textContent = msg; };
+    /* 1. Création de la commande et du paiement sur le serveur */
+    let d;
     try {
       const r = await fetch(BOUTIQUE.api + "/creer-paiement", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ panier: Object.entries(cart).map(([id, q]) => ({ id, q })), client }) });
-      const d = await r.json();
-      if (!r.ok) throw new Error(d.erreur || "Erreur");
-      await new Promise((ok, ko) => { const sc = document.createElement("script"); sc.src = "https://gateway.sumup.com/gateway/ecom/card/v2/sdk.js"; sc.onload = ok; sc.onerror = ko; document.head.appendChild(sc); });
-      btn.hidden = true;
-      window.SumUpCard.mount({ id: "sumup-card", checkoutId: d.checkout_id, locale: "fr-FR", amount: d.total, currency: "EUR",
-        onResponse: async (type) => {
-          if (type !== "success") return;
-          const v = await fetch(BOUTIQUE.api + "/verifier-paiement", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ commande: d.commande }) }).then(x => x.json());
-          if (v.statut === "payee") {
-            cart = {}; save(); render();
-            f.hidden = true; $("lignes").innerHTML = ""; $("totaux").innerHTML = "";
-            $("merci").hidden = false;
-            $("merci").innerHTML = `<h3>Merci !</h3><p>Votre commande n° ${d.commande} est confirmée. Notez bien ce numéro : il vous sera demandé pour toute question. Les livres partent sous 5 jours ouvrés.</p>`;
-          }
-        } });
+      d = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        const m = d.erreur || "";
+        if (r.status === 409) return echec(m + ". Ce livre n'est plus disponible en quantité suffisante : retirez-le du panier ou diminuez la quantité, puis réessayez.");
+        if (r.status === 400) return echec(m + ". Vérifiez vos coordonnées (et le point relais choisi), puis réessayez.");
+        if (r.status === 502) return echec("Le service de paiement ne répond pas pour le moment. Aucun montant n'a été débité. Merci de réessayer dans quelques minutes.");
+        return echec("Le service de commande est momentanément indisponible. Aucun montant n'a été débité. Merci de réessayer dans quelques minutes ou de nous écrire à " + CONTACT + ".");
+      }
     } catch (x) {
-      btn.disabled = false; btn.textContent = "Payer";
-      err.textContent = "Le paiement n'a pas pu être préparé. Merci de réessayer dans un instant.";
+      return echec("Connexion impossible avec le serveur de commande. Vérifiez votre connexion internet, puis réessayez. Aucun montant n'a été débité.");
     }
+    /* 2. Chargement du formulaire de carte SumUp */
+    try {
+      if (!window.SumUpCard) await new Promise((ok, ko) => { const sc = document.createElement("script"); sc.src = "https://gateway.sumup.com/gateway/ecom/card/v2/sdk.js"; sc.onload = ok; sc.onerror = ko; document.head.appendChild(sc); });
+    } catch (x) {
+      return echec("Le formulaire de carte bancaire n'a pas pu s'afficher. Si vous utilisez un bloqueur de publicités, autorisez le site gateway.sumup.com, puis réessayez. Aucun montant n'a été débité.");
+    }
+    btn.hidden = true;
+    window.SumUpCard.mount({ id: "sumup-card", checkoutId: d.checkout_id, locale: "fr-FR", amount: d.total, currency: "EUR",
+      onResponse: async (type) => {
+        if (type === "error" || type === "fail") {
+          err.textContent = "Le paiement a été refusé ou interrompu. Aucun montant n'a été débité. Vous pouvez réessayer avec la même carte ou une autre.";
+          return;
+        }
+        if (type !== "success") return;
+        err.textContent = "";
+        let v = {};
+        try {
+          v = await fetch(BOUTIQUE.api + "/verifier-paiement", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ commande: d.commande }) }).then(x => x.json());
+        } catch (x) { v = {}; }
+        if (v.statut === "payee") {
+          cart = {}; save(); render();
+          f.hidden = true; $("lignes").innerHTML = ""; $("totaux").innerHTML = "";
+          $("merci").hidden = false;
+          $("merci").innerHTML = `<h3>Merci !</h3><p>Votre commande n° ${d.commande} est confirmée. Notez bien ce numéro : il vous sera demandé pour toute question. Les livres partent sous 5 jours ouvrés.</p>`;
+        } else {
+          err.textContent = `Votre paiement n'a pas pu être confirmé pour l'instant. Ne payez pas une seconde fois : écrivez-nous à ${CONTACT} en indiquant le numéro de commande ${d.commande}, nous vérifierons et vous répondrons rapidement.`;
+        }
+      } });
   });
   render();
 }
