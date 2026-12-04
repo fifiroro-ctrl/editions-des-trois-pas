@@ -367,7 +367,7 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 2
   const panel = $("panier"), cartbtn = $("cartbtn");
   if (shopOn) cartbtn.hidden = false;
   if (BOUTIQUE.mode === "demo") $("demo").hidden = false;
-  if (ESSAI) { $("demo").textContent = "Essai de paiement : compte de test SumUp, aucun paiement réel."; $("demo").hidden = false; }
+  if (ESSAI) { $("demo").textContent = "Mode essai : boutique pas encore ouverte au public. Les paiements sont réels."; $("demo").hidden = false; }
 
   const count = () => Object.values(cart).reduce((a, q) => a + q, 0);
   const sub = () => Object.entries(cart).reduce((a, [id, q]) => a + (BOUTIQUE.prix[id] || 0) * q, 0);
