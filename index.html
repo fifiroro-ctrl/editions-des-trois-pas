@@ -313,7 +313,9 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 2
       {id:"contes-4", t:"La fille qui avait avalé l'orage", n:"Tome 4", img:"images/contes-t4.jpg",
        r:"À Beausoleil, il fait toujours beau. Pourtant Zélie avale ses colères, jusqu'au jour où son petit nuage noir éclate en orage. Avec Mouchette, sa poule ronchon, elle part l'apprivoiser."},
       {id:"contes-5", t:"Le garçon qui gommait tout", n:"Tome 5", img:"images/contes-t5.jpg",
-       r:"Noé dessine très bien, mais il ne voit que ce qui est raté. À force de gommer, il commence à s'effacer. Avec Bancal, le petit dragon tout de travers qu'il avait chiffonné, il part au Pays des Esquisses."}
+       r:"Noé dessine très bien, mais il ne voit que ce qui est raté. À force de gommer, il commence à s'effacer. Avec Bancal, le petit dragon tout de travers qu'il avait chiffonné, il part au Pays des Esquisses."},
+      {id:"contes-6", t:"La fille qui rallumait les étoiles", n:"Tome 6", img:"images/contes-t6.jpg",
+       r:"À Clairval, Alba compte les étoiles chaque soir. Depuis la naissance de son petit frère, elle se sent devenue invisible. Quand les étoiles commencent à s'éteindre, Clin, une petite étoile tombée au jardin, l'entraîne pour les rallumer."}
     ],
     enquetes: [
       {id:"enquetes-1", t:"Le secret de la librairie de Port Lantern", n:"Tome 1", img:"images/enquetes-t1.jpg",
@@ -328,13 +330,16 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 2
      Les prix affichés ici ne servent qu'à l'affichage : le serveur recalcule toujours le total. */
   const BOUTIQUE = {
     mode: "ferme",
-    api: "",
+    api: "https://wwlhhjerxwmilgbaibdi.supabase.co/functions/v1",
     /* Frais de port pour 1, 2, 3 livres et plus (même grille que le serveur) */
     frais: { relais: [5.00, 5.00, 7.00], domicile: [6.50, 8.50, 10.00] },
     /* Code enseigne Mondial Relay : "BDTEST  " = code de test public, à remplacer par celui de LMPB */
     enseigneMR: "BDTEST  ",
-    prix: {"aventures-1": 11.90, "aventures-2": 11.90, "contes-1": 13.90, "enquetes-1": 15.90, "enquetes-2": 15.90}
+    prix: {"aventures-1": 11.90, "aventures-2": 11.90, "contes-1": 13.90, "contes-2": 13.90, "contes-3": 13.90, "contes-4": 13.90, "contes-5": 13.90, "contes-6": 13.90, "enquetes-1": 15.90, "enquetes-2": 15.90}
   };
+  /* Essais : la boutique s'ouvre seulement avec ?essai=sumup dans l'adresse (paiements de test SumUp). */
+  const ESSAI = new URLSearchParams(location.search).get("essai") === "sumup";
+  if (ESSAI && BOUTIQUE.mode === "ferme") BOUTIQUE.mode = "ouvert";
   const all = Object.values(books).flat();
   const byId = Object.fromEntries(all.map(b => [b.id, b]));
   const eur = n => n.toFixed(2).replace(".", ",") + " €";
@@ -362,6 +367,7 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 2
   const panel = $("panier"), cartbtn = $("cartbtn");
   if (shopOn) cartbtn.hidden = false;
   if (BOUTIQUE.mode === "demo") $("demo").hidden = false;
+  if (ESSAI) { $("demo").textContent = "Essai de paiement : compte de test SumUp, aucun paiement réel."; $("demo").hidden = false; }
 
   const count = () => Object.values(cart).reduce((a, q) => a + q, 0);
   const sub = () => Object.entries(cart).reduce((a, [id, q]) => a + (BOUTIQUE.prix[id] || 0) * q, 0);
